@@ -13,6 +13,7 @@ import {
 } from "@/lib/shiftDisplay";
 import { MAX_MONTH, MAX_YEAR, MIN_MONTH, MIN_YEAR, isWithinRange } from "@/lib/scheduleStorage";
 import { DOW_KO } from "@/lib/monthGrid";
+import { isIcsFileName, parseIcsSchedule } from "@/lib/parseIcsSchedule";
 
 interface Props {
   year: number;
@@ -34,6 +35,7 @@ export default function BoardingSkdInputView({
   const [days, setDays] = useState<DaySchedule[]>(initialDays ?? []);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const years: number[] = [];
@@ -51,18 +53,50 @@ export default function BoardingSkdInputView({
     setError(null);
   }, [year, month]);
 
+  /** ICS로 불러온 뒤에는 PDF 기준 자동 채우기로 덮어쓰지 않음 */
+  const loadedFromIcsRef = useRef(false);
+
   useEffect(() => {
+    if (loadedFromIcsRef.current) return;
     if ((initialDays?.length ?? 0) === 0) {
       const ref = getBoardingReferenceSchedule(BOARDING_TARGET, year, month);
       if (ref) setDays(ref.days);
     }
   }, [initialDays, year, month]);
 
+  const processIcs = async (file: File) => {
+    setError(null);
+    setNotice(null);
+    try {
+      const { schedule, monthChanged, matchedDays } = parseIcsSchedule(
+        await file.text(), BOARDING_TARGET, year, month,
+      );
+      if (!isWithinRange(schedule.year, schedule.month)) {
+        throw new Error(`ICS 일정(${schedule.year}년 ${schedule.month}월)이 지원 기간 밖입니다.`);
+      }
+      loadedFromIcsRef.current = true;
+      setYear(schedule.year);
+      setMonth(schedule.month);
+      setDays(schedule.days);
+      setNotice(
+        `${monthChanged ? `선택한 달에 일정이 없어 ${schedule.year}년 ${schedule.month}월로 바꿨습니다. ` : ""}` +
+        `ICS에서 ${matchedDays}일 인식 · 나머지는 休 (확인 후 저장)`,
+      );
+    } catch (e) {
+      setError(String(e));
+    }
+  };
+
   const processFile = async (file: File) => {
-    if (!file.name.match(/\.(xlsx|xls|pdf|png|jpe?g|webp|gif|heic|heif|bmp)$/i) && !file.type.startsWith("image/")) {
-      setError("Excel(.xlsx, .xls), PDF(.pdf) 또는 이미지만 업로드할 수 있습니다.");
+    if (isIcsFileName(file.name, file.type)) {
+      await processIcs(file);
       return;
     }
+    if (!file.name.match(/\.(xlsx|xls|pdf|png|jpe?g|webp|gif|heic|heif|bmp)$/i) && !file.type.startsWith("image/")) {
+      setError("Excel(.xlsx, .xls), PDF(.pdf), 캘린더(.ics) 또는 이미지만 업로드할 수 있습니다.");
+      return;
+    }
+    setNotice(null);
     if (!isWithinRange(year, month)) {
       setError(`${MIN_YEAR}년 ${MIN_MONTH}월 ~ ${MAX_YEAR}년 ${MAX_MONTH}월 범위만 지원합니다.`);
       return;
@@ -98,7 +132,7 @@ export default function BoardingSkdInputView({
 
   const handleSave = () => {
     if (days.length === 0) {
-      setError("근무표 데이터가 없습니다. Excel/PDF를 업로드하거나 일자를 추가해 주세요.");
+      setError("근무표 데이터가 없습니다. Excel/PDF/ICS를 업로드하거나 일자를 추가해 주세요.");
       return;
     }
     onSave({
@@ -167,13 +201,13 @@ export default function BoardingSkdInputView({
           <input
             ref={inputRef}
             type="file"
-            accept=".xlsx,.xls,.pdf,image/*,.png,.jpg,.jpeg,.webp,.heic"
+            accept=".xlsx,.xls,.pdf,.ics,text/calendar,image/*,.png,.jpg,.jpeg,.webp,.heic"
             className="hidden"
             onChange={(e) => { const f = e.target.files?.[0]; if (f) void processFile(f); e.target.value = ""; }}
           />
           <div className="text-2xl mb-1">📁</div>
-          <p className="text-white font-semibold text-sm">Excel / PDF / 이미지 업로드</p>
-          <p className="text-slate-500 text-xs mt-1">탑승수속팀 SKD 파일 또는 사진</p>
+          <p className="text-white font-semibold text-sm">Excel / PDF / ICS / 이미지 업로드</p>
+          <p className="text-slate-500 text-xs mt-1">탑승수속팀 SKD 파일, 캘린더(.ics) 또는 사진</p>
         </div>
 
         <button type="button" className="btn btn-secondary boarding-skd-ref-btn" onClick={loadPdfReference}>
@@ -182,6 +216,7 @@ export default function BoardingSkdInputView({
 
         {loading && <div className="iphone-loading">파일 분석 중...</div>}
         {error && <div className="iphone-error">{error}</div>}
+        {notice && !error && <p className="iphone-hint">{notice}</p>}
 
         <div className="boarding-skd-legend">
           <span className={`boarding-legend-pill ${skdPillClass("B7")}`}>{SHIFT_TIME_LABELS.B7}</span>
