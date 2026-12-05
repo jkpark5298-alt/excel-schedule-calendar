@@ -1,5 +1,5 @@
 import { DaySchedule, ParsedSchedule } from "@/types/schedule";
-import { SHIFT_TIME_LABELS, isRestShift } from "@/lib/shiftDisplay";
+import { BOARDING_TARGET, SHIFT_TIME_LABELS, boardingTimeLabel, isRestShift } from "@/lib/shiftDisplay";
 
 function pad(n: number) {
   return String(n).padStart(2, "0");
@@ -13,8 +13,9 @@ function escapeIcsText(s: string) {
     .replace(/\n/g, "\\n");
 }
 
-function shiftLabel(day: DaySchedule) {
-  if (SHIFT_TIME_LABELS[day.myShift]) return SHIFT_TIME_LABELS[day.myShift];
+function shiftLabel(day: DaySchedule, targetName?: string) {
+  const timed = targetName === BOARDING_TARGET ? boardingTimeLabel(day.myShift) : SHIFT_TIME_LABELS[day.myShift];
+  if (timed) return timed;
   if (day.myShift === "C") return "C근무";
   if (day.myShift === "A") return "A근무";
   if (day.myShift === "당") return "당근무";
@@ -46,9 +47,9 @@ function buildVEvent(day: DaySchedule, schedule: ParsedSchedule): string {
   const dtEnd = `${end.getFullYear()}${pad(end.getMonth() + 1)}${pad(end.getDate())}`;
 
   const leader = day.isLeader ? " 리더" : "";
-  const summary = escapeIcsText(`${schedule.targetName} ${shiftLabel(day)}${leader}`);
+  const summary = escapeIcsText(`${schedule.targetName} ${shiftLabel(day, schedule.targetName)}${leader}`);
   const coworkers = day.sameShiftCoworkers ?? [];
-  const descBits = [shiftLabel(day) + leader];
+  const descBits = [shiftLabel(day, schedule.targetName) + leader];
   if (coworkers.length) descBits.push(`같은 근무: ${coworkers.join(", ")}`);
   if (day.relatedCoworkers?.names?.length) {
     descBits.push(`${day.relatedCoworkers.label}: ${day.relatedCoworkers.names.join(", ")}`);

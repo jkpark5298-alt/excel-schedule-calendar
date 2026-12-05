@@ -5,10 +5,10 @@ import { DaySchedule, ParsedSchedule, ShiftCode } from "@/types/schedule";
 import { getBoardingReferenceSchedule } from "@/lib/boardingReference";
 import { readApiJson } from "@/lib/readApiJson";
 import {
+  BOARDING_LEGEND_CODES,
   BOARDING_SHIFT_OPTIONS,
   BOARDING_TARGET,
-  SHIFT_TIME_LABELS,
-  formatShiftDisplay,
+  formatBoardingShiftDisplay,
   skdPillClass,
 } from "@/lib/shiftDisplay";
 import { MAX_MONTH, MAX_YEAR, MIN_MONTH, MIN_YEAR, isWithinRange } from "@/lib/scheduleStorage";
@@ -219,11 +219,11 @@ export default function BoardingSkdInputView({
         {notice && !error && <p className="iphone-hint">{notice}</p>}
 
         <div className="boarding-skd-legend">
-          <span className={`boarding-legend-pill ${skdPillClass("B7")}`}>{SHIFT_TIME_LABELS.B7}</span>
-          <span className={`boarding-legend-pill ${skdPillClass("A5")}`}>{SHIFT_TIME_LABELS.A5}</span>
-          <span className={`boarding-legend-pill ${skdPillClass("P")}`}>{SHIFT_TIME_LABELS.P}</span>
-          <span className={`boarding-legend-pill ${skdPillClass("D")}`}>{SHIFT_TIME_LABELS.D}</span>
-          <span className={`boarding-legend-pill ${skdPillClass("P6")}`}>{SHIFT_TIME_LABELS.P6}</span>
+          {BOARDING_LEGEND_CODES.map((code) => (
+            <span key={code} className={`boarding-legend-pill ${skdPillClass(code)}`}>
+              {formatBoardingShiftDisplay(code)}
+            </span>
+          ))}
           <span className={`boarding-legend-pill ${skdPillClass("休")}`}>오프/주/연→休</span>
         </div>
 
@@ -259,7 +259,7 @@ export default function BoardingSkdInputView({
                     </td>
                     <td>
                       <span className={`boarding-skd-display ${skdPillClass(day.myShift)}`}>
-                        {formatShiftDisplay(day.myShift)}
+                        {formatBoardingShiftDisplay(day.myShift)}
                       </span>
                     </td>
                   </tr>

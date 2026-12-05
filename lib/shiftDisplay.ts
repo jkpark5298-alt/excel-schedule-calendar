@@ -7,14 +7,41 @@ export const WORK_SHIFTS = new Set(["C", "A", "당"]);
 export const SHIFT_TIME_LABELS: Record<string, string> = {
   B7: "B7(11:00~20:00)",
   A5: "A5(05:40~14:40)",
-  P: "P(13~22)",
+  A53: "A53(05:30~14:00)",
+  A63: "A63(06:00~14:30)",
+  P: "P(13:00~21:30)",
+  "P#": "P#(13:00~22:00)",
+  PE09: "PE09(14:30~23:00)",
+  L: "L(07:30~19:30)",
   D: "D(05~11:30)",
   P6: "P6(13:30~22:30)",
 };
 
+/**
+ * 탑승수속(김현숙) 전용 시간 — 운항(박종규) 코드와 겹치는 것.
+ * A는 박종규 A근무와 같은 글자라 탑승 일정에서만 시간을 붙인다.
+ */
+export const BOARDING_ONLY_TIME_LABELS: Record<string, string> = {
+  A: "A(06:30~15:00)",
+};
+
+/** 탑승 일정용 시간 표기 (없으면 undefined) */
+export function boardingTimeLabel(shift: ShiftCode): string | undefined {
+  return BOARDING_ONLY_TIME_LABELS[shift] ?? SHIFT_TIME_LABELS[shift];
+}
+
+/** 탑승 일정 표기 — 休 / B7(11:00~20:00) / A(06:30~15:00) */
+export function formatBoardingShiftDisplay(shift: ShiftCode): string {
+  if (shift === "休") return "休";
+  return boardingTimeLabel(shift) ?? shift;
+}
+
+/** 탑승 SKD 범례 순서 */
+export const BOARDING_LEGEND_CODES: ShiftCode[] = ["A53", "D", "A5", "A63", "A", "L", "B7", "P", "P#", "P6", "PE09"];
+
 export const SHIFT_OPTIONS: ShiftCode[] = [
   "C", "A", "당", "休",
-  "B7", "A5", "P", "D", "P6", "P7",
+  "B7", "A5", "A53", "A63", "P", "P#", "PE09", "L", "D", "P6", "P7",
   "연", "N", "교육", "노조", "유급조합",
 ];
 
@@ -25,8 +52,11 @@ export function normalizeShift(raw: string | null | undefined): ShiftCode {
   return s as ShiftCode;
 }
 
-export const BOARDING_SHIFTS = new Set(["B7", "A5", "P", "D", "P6", "P7", "교육"]);
-export const BOARDING_SHIFT_OPTIONS: ShiftCode[] = ["B7", "A5", "P", "D", "P6", "P7", "休", "교육", "파견"];
+/** 탑승 전용 코드 (A는 운항과 겹쳐 제외 — 탑승 월 판단에 쓰지 않음) */
+export const BOARDING_SHIFTS = new Set(["B7", "A5", "A53", "A63", "P", "P#", "PE09", "L", "D", "P6", "P7", "교육"]);
+export const BOARDING_SHIFT_OPTIONS: ShiftCode[] = [
+  "A53", "D", "A5", "A63", "A", "L", "B7", "P", "P#", "P6", "P7", "PE09", "休", "교육", "파견",
+];
 export const BOARDING_TARGET = "김현숙";
 
 /** 탑승수속 월간 스케줄 여부 (B7/A5/P/D/P6 포함 시) */
@@ -38,7 +68,8 @@ export function isBoardingSchedule(days: DaySchedule[]): boolean {
 export function isBoardingDayLayout(days: DaySchedule[], shift: ShiftCode): boolean {
   if (!isBoardingSchedule(days)) return false;
   if (BOARDING_SHIFTS.has(shift)) return true;
-  return shift === "休";
+  // 탑승 월의 A는 탑승 A(06:30~15:00)
+  return shift === "休" || shift === "A";
 }
 
 /** @deprecated use isBoardingDayLayout */
@@ -109,6 +140,10 @@ export function shiftClass(shift: ShiftCode): string {
   if (shift === "D") return "shift-d";
   if (shift === "P6") return "shift-p6";
   if (shift === "P7") return "shift-p7";
+  if (shift === "A53" || shift === "A63") return "shift-a5";
+  if (shift === "P#") return "shift-p";
+  if (shift === "PE09") return "shift-p7";
+  if (shift === "L") return "shift-b7";
   return "shift-other";
 }
 
@@ -123,6 +158,10 @@ export function skdPillClass(shift: string): string {
   if (shift === "D") return "skd-pill-d";
   if (shift === "P6") return "skd-pill-p6";
   if (shift === "P7") return "skd-pill-p7";
+  if (shift === "A53" || shift === "A63") return "skd-pill-a5";
+  if (shift === "P#") return "skd-pill-p";
+  if (shift === "PE09") return "skd-pill-p7";
+  if (shift === "L") return "skd-pill-b7";
   return "skd-pill-other";
 }
 
@@ -137,7 +176,7 @@ export function skdPillBoardingLabel(day: DaySchedule): string {
  */
 export function skdPillBoardingLines(day: DaySchedule): string[] {
   const leader = day.isLeader ? "👍" : "";
-  const timed = SHIFT_TIME_LABELS[day.myShift];
+  const timed = boardingTimeLabel(day.myShift);
   if (timed) {
     const tilde = timed.indexOf("~");
     if (tilde >= 0) {
@@ -147,15 +186,15 @@ export function skdPillBoardingLines(day: DaySchedule): string[] {
       ];
     }
   }
-  return [`${leader}${formatShiftDisplay(day.myShift)}`];
+  return [`${leader}${formatBoardingShiftDisplay(day.myShift)}`];
 }
 
 /** 좁은 함께 셀용 — TYPE / 짧은 시간 (잘림 방지) 예) B7 · 11~20 */
 export function skdPillBoardingLinesDual(day: DaySchedule): string[] {
   const leader = day.isLeader ? "👍" : "";
   const code = String(day.myShift);
-  const timed = SHIFT_TIME_LABELS[code];
-  if (!timed) return [`${leader}${formatShiftDisplay(code)}`];
+  const timed = boardingTimeLabel(code);
+  if (!timed) return [`${leader}${formatBoardingShiftDisplay(code)}`];
 
   const m = timed.match(/\((\d{1,2})(?::(\d{2}))?~(\d{1,2})(?::(\d{2}))?\)/);
   if (!m) return [`${leader}${code}`];
@@ -317,6 +356,7 @@ export function isShiftToken(token: string): boolean {
   if (SHIFT_TIME_LABELS[t]) return true;
   if (/^[A-Z]\d?$/.test(t)) return true;
   if (/^P\d$/.test(t)) return true;
+  if (/^(A53|A63|P#|PE09)$/.test(t)) return true;
   if (t.startsWith("사고")) return true;
   if (["C", "A", "당", "N", "교육", "사고대", "노교", "X", "전", "휴"].includes(t)) return true;
   return false;

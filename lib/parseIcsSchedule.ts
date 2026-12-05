@@ -1,11 +1,11 @@
 import { DaySchedule, ParsedSchedule, ShiftCode } from "@/types/schedule";
-import { SHIFT_TIME_LABELS } from "@/lib/shiftDisplay";
+import { BOARDING_ONLY_TIME_LABELS, SHIFT_TIME_LABELS } from "@/lib/shiftDisplay";
 import { DOW_KO } from "@/lib/monthGrid";
 
 /**
  * 탑승수속(김현숙) 근무표 .ics → ParsedSchedule
- * - 일정 제목/설명에서 근무 코드(B7·A5·P·D·P6·P7·교육·파견·휴무) 인식
- * - 코드가 없으면 시작 시각으로 추정 (05:40→A5, 11:00→B7 …)
+ * - 일정 제목/설명에서 근무 코드(B7·A5·A53·A63·A·P·P#·PE09·L·D·P6·P7·교육·파견·휴무) 인식
+ * - 코드가 없으면 시작~종료 시각으로 추정 (05:40→A5, 11:00→B7 …)
  * - UTC(Z) 시각은 한국 시간(+9)으로 변환, 종일 일정은 여러 날에 걸쳐도 날짜마다 적용
  * - 일정이 없는 날은 休
  */
@@ -15,6 +15,8 @@ interface IcsEvent {
   description: string;
   /** 한국 날짜·시각 */
   start: { y: number; m: number; d: number; hh: number; mm: number; allDay: boolean };
+  /** 종료 시각 (시각 일정) */
+  end: IcsEvent["start"] | null;
   /** 종일 일정의 종료일(포함하지 않음) */
   endExclusive: { y: number; m: number; d: number } | null;
 }
@@ -57,6 +59,7 @@ function parseEvents(text: string): IcsEvent[] {
           summary: cur.summary ?? "",
           description: cur.description ?? "",
           start: cur.start,
+          end: end ?? null,
           endExclusive: cur.start.allDay && end?.allDay ? { y: end.y, m: end.m, d: end.d } : null,
         });
       }
@@ -82,11 +85,17 @@ function parseEvents(text: string): IcsEvent[] {
 
 const CODE_PATTERNS: Array<[RegExp, ShiftCode]> = [
   [/(?<![A-Za-z0-9])B7(?![A-Za-z0-9])/i, "B7"],
+  [/(?<![A-Za-z0-9])A53(?![A-Za-z0-9])/i, "A53"],
+  [/(?<![A-Za-z0-9])A63(?![A-Za-z0-9])/i, "A63"],
   [/(?<![A-Za-z0-9])A5(?![A-Za-z0-9])/i, "A5"],
+  [/(?<![A-Za-z0-9])PE09(?![A-Za-z0-9])/i, "PE09"],
+  [/(?<![A-Za-z0-9])P#/, "P#"],
   [/(?<![A-Za-z0-9])P6(?![A-Za-z0-9])/i, "P6"],
   [/(?<![A-Za-z0-9])P7(?![A-Za-z0-9])/i, "P7"],
   [/(?<![A-Za-z0-9])P(?![A-Za-z0-9])/, "P"],
   [/(?<![A-Za-z0-9])D(?![A-Za-z0-9])/, "D"],
+  [/(?<![A-Za-z0-9])L(?![A-Za-z0-9])/, "L"],
+  [/(?<![A-Za-z0-9])A(?![A-Za-z0-9])/, "A"],
   [/교육/, "교육"],
   [/파견/, "파견"],
 ];
@@ -100,22 +109,26 @@ function codeFromText(text: string): ShiftCode | null {
   return null;
 }
 
-/** "B7(11:00~20:00)" → 시작 시각 → 코드 */
-const START_TIME_CODES: Record<string, ShiftCode> = (() => {
-  const map: Record<string, ShiftCode> = {};
-  for (const [code, label] of Object.entries(SHIFT_TIME_LABELS)) {
-    const m = label.match(/\((\d{1,2})(?::(\d{2}))?~/);
-    if (m) map[`${Number(m[1])}:${m[2] ?? "00"}`] = code;
+/** "B7(11:00~20:00)" → [시작, 종료, 코드] */
+const TIME_CODES: Array<{ start: string; end: string; code: ShiftCode }> = (() => {
+  const list: Array<{ start: string; end: string; code: ShiftCode }> = [];
+  const labels = { ...SHIFT_TIME_LABELS, ...BOARDING_ONLY_TIME_LABELS };
+  for (const [code, label] of Object.entries(labels)) {
+    const m = label.match(/\((\d{1,2})(?::(\d{2}))?~(\d{1,2})(?::(\d{2}))?\)/);
+    if (m) list.push({ start: `${Number(m[1])}:${m[2] ?? "00"}`, end: `${Number(m[3])}:${m[4] ?? "00"}`, code });
   }
-  return map;
+  return list;
 })();
 
 function eventCode(ev: IcsEvent): ShiftCode | null {
   const byText = codeFromText(ev.summary) ?? codeFromText(ev.description);
   if (byText) return byText;
   if (!ev.start.allDay) {
-    const key = `${ev.start.hh}:${String(ev.start.mm).padStart(2, "0")}`;
-    return START_TIME_CODES[key] ?? null;
+    const start = `${ev.start.hh}:${String(ev.start.mm).padStart(2, "0")}`;
+    const end = ev.end ? `${ev.end.hh}:${String(ev.end.mm).padStart(2, "0")}` : null;
+    // 같은 시작(P·P# 13:00)은 종료 시각으로 구분
+    const exact = end ? TIME_CODES.find((t) => t.start === start && t.end === end) : undefined;
+    return (exact ?? TIME_CODES.find((t) => t.start === start))?.code ?? null;
   }
   return null;
 }
