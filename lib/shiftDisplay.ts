@@ -207,6 +207,20 @@ export function skdPillBoardingLinesDual(day: DaySchedule): string[] {
   return [`${leader}${code}`, `${fmt(m[1], m[2])}~${fmt(m[3], m[4])}`];
 }
 
+/** 박종규(운항) 근무 시간 — FAMILY 보기용 [표기, 짧은 시간] */
+export const OPS_TIME_LABELS: Record<string, { full: string; short: string }> = {
+  C: { full: "C(14:00~23:00)", short: "14~23" },
+  A: { full: "A(06:30~15:00)", short: "6:30~15" },
+  "당": { full: "당(22:00~익일07:00)", short: "22~익일7" },
+};
+
+/** FAMILY 보기 운항 — 김현숙처럼 TYPE / 짧은 시간 (이름 없음). 예) C · 14~23 */
+export function skdPillOpsLinesFamily(day: DaySchedule): string[] {
+  const type = formatShiftDisplay(day.myShift);
+  const t = OPS_TIME_LABELS[String(day.myShift)];
+  return t ? [type, t.short] : [type];
+}
+
 /** 함께 보기 운항 — 박종규와 동일하게 TYPE/이름 한 줄. 리더 👍는 날짜 옆에만 */
 export function skdPillOpsLinesDual(day: DaySchedule): string[] {
   const type = formatShiftDisplay(day.myShift);

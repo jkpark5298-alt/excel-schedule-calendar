@@ -61,6 +61,13 @@ export default function DualScheduleView({
   const [isWallpaper, setIsWallpaper] = useState(false);
   const [leaderDateInput, setLeaderDateInput] = useState("");
   const [leaderPickMode, setLeaderPickMode] = useState(false);
+  const [familyMode, setFamilyMode] = useState(() => {
+    try { return typeof window !== "undefined" && localStorage.getItem("dualFamilyMode") === "1"; } catch { return false; }
+  });
+  const toggleFamily = useCallback((on: boolean) => {
+    setFamilyMode(on);
+    try { localStorage.setItem("dualFamilyMode", on ? "1" : "0"); } catch { /* ignore */ }
+  }, []);
   const pendingPair = useRef<{ value: string | undefined } | null>(null);
   const printRef = useRef<HTMLDivElement>(null);
   const wallpaperRef = useRef<HTMLDivElement>(null);
@@ -302,6 +309,15 @@ export default function DualScheduleView({
               ICS {boardingTarget}
             </button>
           )}
+          <button
+            type="button"
+            className={`btn btn-sm ${familyMode ? "btn-primary" : "btn-secondary"}`}
+            aria-pressed={familyMode}
+            onClick={() => toggleFamily(!familyMode)}
+            title="박종규 일정을 코드+시간으로 표시"
+          >
+            FAMILY
+          </button>
         </div>
       </div>
       )}
@@ -329,6 +345,7 @@ export default function DualScheduleView({
         </div>
       ) : (
         <MergedMonthCalendar
+          familyMode={familyMode}
           year={year}
           month={month}
           opsDays={opsDays}

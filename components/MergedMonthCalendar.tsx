@@ -7,7 +7,7 @@ import {
   DOW_KO,
   skdPillClass,
 } from "@/lib/monthGrid";
-import { skdPillBoardingLinesDual, skdPillOpsLinesDual, resolvePairLabel } from "@/lib/shiftDisplay";
+import { skdPillBoardingLinesDual, skdPillOpsLinesDual, skdPillOpsLinesFamily, resolvePairLabel } from "@/lib/shiftDisplay";
 import { usePinchZoom } from "@/lib/usePinchZoom";
 
 interface Props {
@@ -17,6 +17,8 @@ interface Props {
   boardingDays: DaySchedule[];
   opsTarget: string;
   boardingTarget: string;
+  /** FAMILY 보기: 박종규도 코드+시간으로 표시 */
+  familyMode?: boolean;
   zoom?: number;
   onZoomChange?: (zoom: number) => void;
   selectedDate?: number | null;
@@ -46,8 +48,8 @@ function BoardingPill({ day }: { day: DaySchedule }) {
 }
 
 /** 합쳐보기 운항 — TYPE/동료 한 줄 (예: C/변철웅) */
-function OpsPillDual({ day }: { day: DaySchedule }) {
-  const lines = skdPillOpsLinesDual(day);
+function OpsPillDual({ day, family = false }: { day: DaySchedule; family?: boolean }) {
+  const lines = family ? skdPillOpsLinesFamily(day) : skdPillOpsLinesDual(day);
   return (
     <div
       className={`ios-skd-pill ios-skd-pill-boarding ios-skd-pill-boarding-dual ios-skd-pill-ops-dual ${day.isLeader ? "ios-skd-pill-leader" : ""} ${skdPillClass(day.myShift)}`}
@@ -79,6 +81,7 @@ export default function MergedMonthCalendar({
   boardingDays,
   opsTarget,
   boardingTarget,
+  familyMode = false,
   zoom = 1,
   onZoomChange,
   selectedDate = null,
@@ -174,7 +177,7 @@ export default function MergedMonthCalendar({
                     <div className={`ios-day-events merged-day-events ${layoutClass}`}>
                       <div className="merged-ops-block">
                         {cell.opsDay ? (
-                          <OpsPillDual day={cell.opsDay} />
+                          <OpsPillDual day={cell.opsDay} family={familyMode} />
                         ) : cell.inMonth ? (
                           <span className="merged-empty-tag">{opsTarget.slice(0, 1)} —</span>
                         ) : null}
