@@ -13,6 +13,7 @@ import type { PdfExportActions } from "./MonthNavigator";
 import type { ToolPanel } from "./IphoneToolTabs";
 import { downloadMonthIcs } from "@/lib/exportGoogleIcs";
 import { exportElementAsPdf } from "@/lib/exportPdf";
+import { printCalendarElement } from "@/lib/printCalendar";
 import { exportElementAsWallpaper } from "@/lib/exportWallpaper";
 import { ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP, clampZoom } from "@/lib/usePinchZoom";
 
@@ -309,6 +310,7 @@ export default function DualScheduleView({
               ICS {boardingTarget}
             </button>
           )}
+          <button type="button" className="btn btn-sm btn-secondary" onClick={() => printCalendarElement()} title="화면의 캘린더를 A4 가로 1장으로 인쇄">프린트</button>
           <button
             type="button"
             className={`btn btn-sm ${familyMode ? "btn-primary" : "btn-secondary"}`}

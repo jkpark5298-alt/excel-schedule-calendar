@@ -15,6 +15,7 @@ import type { PdfExportActions } from "./MonthNavigator";
 import type { ToolPanel } from "./IphoneToolTabs";
 import { downloadMonthIcs } from "@/lib/exportGoogleIcs";
 import { exportElementAsPdf } from "@/lib/exportPdf";
+import { printCalendarElement } from "@/lib/printCalendar";
 import { exportElementAsWallpaper } from "@/lib/exportWallpaper";
 import { ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP, clampZoom } from "@/lib/usePinchZoom";
 import { loadShowBoardingOnOps, saveShowBoardingOnOps } from "@/lib/overlayPref";
@@ -262,6 +263,7 @@ export default function ScheduleView({
           >
             ICS
           </button>
+          <button type="button" className="btn btn-sm btn-secondary" onClick={() => printCalendarElement()} title="화면의 캘린더를 A4 가로 1장으로 인쇄">프린트</button>
           <button type="button" className="btn btn-sm btn-secondary" onClick={onReupload} disabled={isLocked}>
             {boardingMode ? "SKD 수정" : "재업로드"}
           </button>
