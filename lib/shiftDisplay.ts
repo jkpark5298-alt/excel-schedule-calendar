@@ -1,6 +1,6 @@
 import { DaySchedule, ShiftCode } from "@/types/schedule";
 
-export const REST_RAW = new Set(["전", "X", "휴", "休", "주", "연", "오프", "이", "생"]);
+export const REST_RAW = new Set(["전", "X", "휴", "休", "주", "연", "오프", "이", "생", "유급주휴", "휴무"]);
 export const WORK_SHIFTS = new Set(["C", "A", "당"]);
 
 /** Display label with time range for boarding-team SKD codes */
@@ -13,6 +13,12 @@ export const SHIFT_TIME_LABELS: Record<string, string> = {
   "P#": "P#(13:00~22:00)",
   PE09: "PE09(14:30~23:00)",
   L: "L(07:30~19:30)",
+  L707: "L707(07:30~19:30)",
+  PD07: "PD07(13:00~22:00)",
+  PD05: "PD05(13:00~21:30)",
+  A613: "A613(06:30~15:00)",
+  A603: "A603(06:00~14:30)",
+  A614: "A614(06:30~15:30)",
   D: "D(05~11:30)",
   P6: "P6(13:30~22:30)",
 };
@@ -37,11 +43,13 @@ export function formatBoardingShiftDisplay(shift: ShiftCode): string {
 }
 
 /** 탑승 SKD 범례 순서 */
-export const BOARDING_LEGEND_CODES: ShiftCode[] = ["A53", "D", "A5", "A63", "A", "L", "B7", "P", "P#", "P6", "PE09"];
+export const BOARDING_LEGEND_CODES: ShiftCode[] = [
+  "A53", "D", "A5", "A63", "A", "A603", "A613", "A614", "L", "L707", "B7", "P", "P#", "PD05", "PD07", "P6", "PE09",
+];
 
 export const SHIFT_OPTIONS: ShiftCode[] = [
   "C", "A", "당", "休",
-  "B7", "A5", "A53", "A63", "P", "P#", "PE09", "L", "D", "P6", "P7",
+  "B7", "A5", "A53", "A63", "A603", "A613", "A614", "P", "P#", "PD05", "PD07", "PE09", "L", "L707", "D", "P6", "P7",
   "연", "N", "교육", "노조", "유급조합",
 ];
 
@@ -53,9 +61,9 @@ export function normalizeShift(raw: string | null | undefined): ShiftCode {
 }
 
 /** 탑승 전용 코드 (A는 운항과 겹쳐 제외 — 탑승 월 판단에 쓰지 않음) */
-export const BOARDING_SHIFTS = new Set(["B7", "A5", "A53", "A63", "P", "P#", "PE09", "L", "D", "P6", "P7", "교육"]);
+export const BOARDING_SHIFTS = new Set(["B7", "A5", "A53", "A63", "P", "P#", "PE09", "L", "L707", "PD05", "PD07", "A603", "A613", "A614", "D", "P6", "P7", "교육"]);
 export const BOARDING_SHIFT_OPTIONS: ShiftCode[] = [
-  "A53", "D", "A5", "A63", "A", "L", "B7", "P", "P#", "P6", "P7", "PE09", "休", "교육", "파견",
+  "A53", "D", "A5", "A63", "A", "A603", "A613", "A614", "L", "L707", "B7", "P", "P#", "PD05", "PD07", "P6", "P7", "PE09", "休", "교육", "파견",
 ];
 export const BOARDING_TARGET = "김현숙";
 
@@ -92,7 +100,12 @@ export function isRestShift(shift: ShiftCode): boolean {
  * C+P|P6 → 동시出 / C+D → 교대出退
  * 休+P|P6|P7|B7|교육|L → 현숙🚗 / 休+休 → 동시休 / A+A5 → 동시退
  * 休+A5|A|D, 당+A5|A|D → PICK UP / A+A → 동시退 / 당+P → 출근 지원
+ * L707은 L, PD05·PD07은 P, A603·A613·A614는 A와 같은 규칙
  */
+const PAIR_RULE_BASE: Record<string, string> = {
+  L707: "L", PD05: "P", PD07: "P", A603: "A", A613: "A", A614: "A",
+};
+
 const HYUNSOOK_DRIVE_BOARDING = new Set(["P", "P6", "P7", "B7", "교육", "L"]);
 
 export function getDualPairLabel(
@@ -101,7 +114,7 @@ export function getDualPairLabel(
 ): string | null {
   if (opsShift == null || boardingShift == null) return null;
   const ops = isRestShift(opsShift) ? "休" : String(opsShift);
-  const boarding = isRestShift(boardingShift) ? "休" : String(boardingShift);
+  const boarding = isRestShift(boardingShift) ? "休" : (PAIR_RULE_BASE[boardingShift] ?? String(boardingShift));
 
   if (ops === "C" && (boarding === "P" || boarding === "P6")) return "동시出";
   if (ops === "C" && boarding === "D") return "교대出退";
@@ -143,7 +156,10 @@ export function shiftClass(shift: ShiftCode): string {
   if (shift === "A53" || shift === "A63") return "shift-a5";
   if (shift === "P#") return "shift-p";
   if (shift === "PE09") return "shift-p7";
-  if (shift === "L") return "shift-b7";
+  if (shift === "L" || shift === "L707") return "shift-b7";
+  if (shift === "PD05") return "shift-p";
+  if (shift === "PD07") return "shift-p7";
+  if (shift === "A603" || shift === "A613" || shift === "A614") return "shift-A";
   return "shift-other";
 }
 
@@ -161,7 +177,10 @@ export function skdPillClass(shift: string): string {
   if (shift === "A53" || shift === "A63") return "skd-pill-a5";
   if (shift === "P#") return "skd-pill-p";
   if (shift === "PE09") return "skd-pill-p7";
-  if (shift === "L") return "skd-pill-b7";
+  if (shift === "L" || shift === "L707") return "skd-pill-b7";
+  if (shift === "PD05") return "skd-pill-p";
+  if (shift === "PD07") return "skd-pill-p7";
+  if (shift === "A603" || shift === "A613" || shift === "A614") return "skd-pill-a";
   return "skd-pill-other";
 }
 
@@ -370,7 +389,7 @@ export function isShiftToken(token: string): boolean {
   if (SHIFT_TIME_LABELS[t]) return true;
   if (/^[A-Z]\d?$/.test(t)) return true;
   if (/^P\d$/.test(t)) return true;
-  if (/^(A53|A63|P#|PE09)$/.test(t)) return true;
+  if (/^(A53|A63|A603|A613|A614|P#|PE09|L707|PD05|PD07)$/.test(t)) return true;
   if (t.startsWith("사고")) return true;
   if (["C", "A", "당", "N", "교육", "사고대", "노교", "X", "전", "휴"].includes(t)) return true;
   return false;

@@ -1,4 +1,5 @@
 import { ParsedSchedule } from "@/types/schedule";
+import { isRestShift } from "@/lib/shiftDisplay";
 
 const STORAGE_KEY = "work-schedule-iphone-calendar";
 const IDB_NAME = "work-schedule-calendar-idb";
@@ -37,7 +38,29 @@ export function parseScheduleKey(key: string): { targetName: string; year: numbe
   return { targetName, year, month };
 }
 
+/** 유급주휴·휴무 등 원문 그대로 저장된 휴무를 休로 변환 */
+function migrateRestShifts(data: StoredCalendarData): StoredCalendarData {
+  let changed = false;
+  const schedules: Record<string, ParsedSchedule> = {};
+  for (const [key, schedule] of Object.entries(data.schedules || {})) {
+    if (!(schedule.days ?? []).some((d) => d.myShift !== "休" && isRestShift(d.myShift))) {
+      schedules[key] = schedule;
+      continue;
+    }
+    changed = true;
+    schedules[key] = {
+      ...schedule,
+      days: schedule.days.map((d) => (isRestShift(d.myShift) ? { ...d, myShift: "休" } : d)),
+    };
+  }
+  return changed ? { ...data, schedules } : data;
+}
+
 function migrateStoredCalendar(data: StoredCalendarData): StoredCalendarData {
+  return migrateRestShifts(migrateStoredKeys(data));
+}
+
+function migrateStoredKeys(data: StoredCalendarData): StoredCalendarData {
   const schedules: Record<string, ParsedSchedule> = {};
   let changed = false;
 
