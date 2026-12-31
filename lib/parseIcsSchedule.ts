@@ -176,7 +176,7 @@ export function parseIcsSchedule(
 
   // 여러 사람 일정이 섞여 있으면 다른 사람 이름으로 시작하는 일정(예: "박종규 C근무")은 제외
   events = events.filter((e) => {
-    const lead = e.summary.trim().match(/^([가-힣]{2,4})\s/);
+    const lead = e.summary.replace(/👍/gu, "").trim().match(/^([가-힣]{2,4})\s/);
     if (!lead || lead[1] === targetName) return true;
     // "연차 D" 처럼 근무 단어로 시작하면 이름이 아님
     return /^(교육|파견|휴무|휴일|휴가|오프|연차|월차|주휴|근무|출근)/.test(lead[1]);

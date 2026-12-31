@@ -11,7 +11,7 @@ import DualWallpaperView from "./DualWallpaperView";
 import LeaderDateBar from "./LeaderDateBar";
 import type { PdfExportActions } from "./MonthNavigator";
 import type { ToolPanel } from "./IphoneToolTabs";
-import { downloadMonthIcs } from "@/lib/exportGoogleIcs";
+import { downloadDualMonthIcs, downloadMonthIcs } from "@/lib/exportGoogleIcs";
 import { exportElementAsPdf } from "@/lib/exportPdf";
 import { printCalendarElement } from "@/lib/printCalendar";
 import { exportElementAsWallpaper } from "@/lib/exportWallpaper";
@@ -308,6 +308,16 @@ export default function DualScheduleView({
               }}
             >
               ICS {boardingTarget}
+            </button>
+          )}
+          {hasAny && (
+            <button
+              type="button"
+              className="btn btn-sm btn-secondary"
+              onClick={() => { void downloadDualMonthIcs(opsSchedule, boardingSchedule); }}
+              title="두 사람 근무 + 👍·PICK UP 등 함께 표기를 ICS 하나로"
+            >
+              ICS 함께
             </button>
           )}
           <button type="button" className="btn btn-sm btn-secondary" onClick={() => printCalendarElement()} title="화면의 캘린더를 A4 가로 1장으로 인쇄">프린트</button>
