@@ -50,16 +50,25 @@ function cellText(cell: ExcelJS.Cell): string {
   return String(v).trim();
 }
 
+/**
+ * 날짜 값 → 일. 셀에 숫자 31을 넣고 서식만 "d"로 둔 경우(엑셀 표시 1900-01-31)
+ * ExcelJS는 1900-01-30으로 읽는다(엑셀의 1900년 윤년 오류로 1900-02-28까지 하루 차이) → 하루 보정
+ */
+function dayOfExcelDate(value: Date): number {
+  const beforeLeapBug = value.getTime() < Date.UTC(1900, 1, 28);
+  return new Date(value.getTime() + (beforeLeapBug ? 86_400_000 : 0)).getUTCDate();
+}
+
 /** 날짜 헤더 셀 → 일(1~31). 숫자·숫자 문자열·날짜 값(서식 d) 모두 지원 */
 function headerDateNumber(cell: ExcelJS.Cell): number | null {
   const val = cell.value;
   let n: number | null = null;
   if (typeof val === "number") n = val;
-  else if (val instanceof Date) n = val.getUTCDate();
+  else if (val instanceof Date) n = dayOfExcelDate(val);
   else if (typeof val === "object" && val && "result" in val) {
     const res = (val as ExcelJS.CellFormulaValue).result;
     if (typeof res === "number") n = res;
-    else if (res instanceof Date) n = res.getUTCDate();
+    else if (res instanceof Date) n = dayOfExcelDate(res);
   } else if (typeof val === "string" && /^\d+$/.test(val.trim())) n = parseInt(val.trim(), 10);
   return n != null && Number.isInteger(n) && n >= 1 && n <= 31 ? n : null;
 }

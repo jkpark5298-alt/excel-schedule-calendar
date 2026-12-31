@@ -1,5 +1,6 @@
 import { ParsedSchedule } from "@/types/schedule";
 import { isRestShift } from "@/lib/shiftDisplay";
+import { DOW_KO } from "@/lib/monthGrid";
 
 const STORAGE_KEY = "work-schedule-iphone-calendar";
 const IDB_NAME = "work-schedule-calendar-idb";
@@ -56,8 +57,33 @@ function migrateRestShifts(data: StoredCalendarData): StoredCalendarData {
   return changed ? { ...data, schedules } : data;
 }
 
+/** 엑셀 날짜 해석 오류로 마지막 31일이 30일로 중복 저장된 달을 31일로 복구 */
+function migrateDuplicatedLastDay(data: StoredCalendarData): StoredCalendarData {
+  let changed = false;
+  const schedules: Record<string, ParsedSchedule> = {};
+  for (const [key, schedule] of Object.entries(data.schedules || {})) {
+    schedules[key] = schedule;
+    const { year, month } = schedule;
+    const days = schedule.days ?? [];
+    const dup = days.filter((d) => d.date === 30).sort((a, b) => a.orderIndex - b.orderIndex);
+    if (
+      dup.length !== 2 ||
+      days.some((d) => d.date === 31) ||
+      new Date(year, month, 0).getDate() !== 31 ||
+      days.some((d) => d.orderIndex > dup[1].orderIndex)
+    ) continue;
+    changed = true;
+    const dayOfWeek = DOW_KO[new Date(year, month - 1, 31).getDay()];
+    schedules[key] = {
+      ...schedule,
+      days: days.map((d) => (d === dup[1] ? { ...d, date: 31, dayOfWeek } : d)),
+    };
+  }
+  return changed ? { ...data, schedules } : data;
+}
+
 function migrateStoredCalendar(data: StoredCalendarData): StoredCalendarData {
-  return migrateRestShifts(migrateStoredKeys(data));
+  return migrateDuplicatedLastDay(migrateRestShifts(migrateStoredKeys(data)));
 }
 
 function migrateStoredKeys(data: StoredCalendarData): StoredCalendarData {
