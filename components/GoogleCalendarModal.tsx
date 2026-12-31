@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { DaySchedule, ParsedSchedule } from "@/types/schedule";
+import { isRestShift } from "@/lib/shiftDisplay";
 
 interface Props {
   schedule: ParsedSchedule;
@@ -18,7 +19,7 @@ function buildGoogleEvent(day: DaySchedule, schedule: ParsedSchedule) {
     day.myShift === "C" ? "C근무" :
     day.myShift === "A" ? "A근무" :
     day.myShift === "당" ? "당근무" :
-    day.myShift === "休" ? "休(휴무)" : day.myShift;
+    isRestShift(day.myShift) ? "休(휴무)" : day.myShift;
 
   const leaderStr = day.isLeader ? " 👍리더" : "";
   const coworkerStr = day.sameShiftCoworkers.length > 0 ? `\n같은 근무: ${day.sameShiftCoworkers.join(", ")}` : "";
@@ -41,7 +42,7 @@ export default function GoogleCalendarModal({ schedule, days, onClose }: Props) 
   const [results, setResults] = useState<Array<{ id: string; status: string }>>([]);
   const [error, setError] = useState<string | null>(null);
 
-  const targetDays = days.filter(d => includeRest || d.myShift !== "休");
+  const targetDays = days.filter(d => includeRest || !isRestShift(d.myShift));
   const events = targetDays.map(d => buildGoogleEvent(d, schedule));
 
   const handleGetAuthUrl = async () => {

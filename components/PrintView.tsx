@@ -3,7 +3,7 @@
 import { forwardRef } from "react";
 import { ParsedSchedule, DaySchedule } from "@/types/schedule";
 import { groupDaysIntoWeeks, WEEKDAYS } from "@/lib/groupWeeks";
-import { isBoardingSchedule } from "@/lib/shiftDisplay";
+import { formatShiftDisplay, isBoardingSchedule, isRestShift } from "@/lib/shiftDisplay";
 import { computeOpsMonthStats, formatWon } from "@/lib/opsMonthStats";
 
 interface Props {
@@ -15,7 +15,7 @@ function shiftColor(shift: string): string {
   if (shift === "C") return "#6d28d9";
   if (shift === "A") return "#1d4ed8";
   if (shift === "당") return "#c2410c";
-  if (shift === "休") return "#b91c1c";
+  if (isRestShift(shift)) return "#b91c1c";
   return "#475569";
 }
 
@@ -78,7 +78,7 @@ const PrintView = forwardRef<HTMLDivElement, Props>(({ schedule, days }, ref) =>
                 />
               );
             }
-            const isRest = day.myShift === "休";
+            const isRest = isRestShift(day.myShift);
             const color = shiftColor(day.myShift);
             return (
               <div
@@ -95,7 +95,7 @@ const PrintView = forwardRef<HTMLDivElement, Props>(({ schedule, days }, ref) =>
                 <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "4px" }}>
                   <span style={{ fontWeight: "bold", fontSize: "14px", color: "#0f172a" }}>{day.date}</span>
                   <span style={{ color, fontWeight: "bold", fontSize: "13px" }}>
-                    {day.isLeader ? "👍" : ""}{day.myShift}
+                    {day.isLeader ? "👍" : ""}{formatShiftDisplay(day.myShift)}
                   </span>
                 </div>
                 {!isRest && day.sameShiftCoworkers.length > 0 && (

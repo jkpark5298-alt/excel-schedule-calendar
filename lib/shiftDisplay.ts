@@ -1,6 +1,8 @@
 import { DaySchedule, ShiftCode } from "@/types/schedule";
 
-export const REST_RAW = new Set(["전", "X", "휴", "休", "주", "연", "오프", "이", "생", "유급주휴", "휴무"]);
+export const REST_RAW = new Set(["전", "X", "휴", "休", "주", "연", "오프", "이", "생", "유급주휴", "휴무", "휴일휴무"]);
+/** 화면에는 休로 표시하지만 근무 일수·식권 집계에 필요해 저장값은 그대로 두는 코드 */
+const REST_DISPLAY_ONLY = new Set(["유급조합"]);
 export const WORK_SHIFTS = new Set(["C", "A", "당"]);
 
 /** Display label with time range for boarding-team SKD codes */
@@ -38,7 +40,7 @@ export function boardingTimeLabel(shift: ShiftCode): string | undefined {
 
 /** 탑승 일정 표기 — 休 / B7(11:00~20:00) / A(06:30~15:00) */
 export function formatBoardingShiftDisplay(shift: ShiftCode): string {
-  if (shift === "休") return "休";
+  if (isRestShift(shift)) return "休";
   return boardingTimeLabel(shift) ?? shift;
 }
 
@@ -87,12 +89,12 @@ export function isBoardingShift(shift: ShiftCode): boolean {
 }
 
 export function formatShiftDisplay(shift: ShiftCode): string {
-  if (shift === "休") return "休";
+  if (isRestShift(shift)) return "休";
   return SHIFT_TIME_LABELS[shift] ?? shift;
 }
 
 export function isRestShift(shift: ShiftCode): boolean {
-  return shift === "休" || REST_RAW.has(shift);
+  return shift === "休" || REST_RAW.has(shift) || REST_DISPLAY_ONLY.has(shift);
 }
 
 /**
@@ -146,7 +148,7 @@ export function shiftClass(shift: ShiftCode): string {
   if (shift === "C") return "shift-C";
   if (shift === "A") return "shift-A";
   if (shift === "당") return "shift-dang";
-  if (shift === "休") return "shift-rest";
+  if (isRestShift(shift)) return "shift-rest";
   if (shift === "B7") return "shift-b7";
   if (shift === "A5") return "shift-a5";
   if (shift === "P") return "shift-p";
@@ -167,7 +169,7 @@ export function skdPillClass(shift: string): string {
   if (shift === "C") return "skd-pill-c";
   if (shift === "A") return "skd-pill-a";
   if (shift === "당") return "skd-pill-dang";
-  if (shift === "休") return "skd-pill-rest";
+  if (isRestShift(shift)) return "skd-pill-rest";
   if (shift === "B7") return "skd-pill-b7";
   if (shift === "A5") return "skd-pill-a5";
   if (shift === "P") return "skd-pill-p";

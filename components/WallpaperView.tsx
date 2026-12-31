@@ -4,6 +4,8 @@ import { forwardRef, useMemo } from "react";
 import { ParsedSchedule, DaySchedule } from "@/types/schedule";
 import { DOW_KO, buildMonthGrid } from "@/lib/monthGrid";
 import {
+  formatShiftDisplay,
+  isRestShift,
   isBoardingSchedule,
   isBoardingDayLayout,
   skdPillBoardingLines,
@@ -50,11 +52,12 @@ function pillStyle(shift: string): { background: string; color: string } {
 function topText(day: DaySchedule): string {
   const leader = day.isLeader ? "[L] " : "";
   if (day.isLeader) {
-    const type = String(day.myShift);
+    const type = formatShiftDisplay(day.myShift);
+    if (isRestShift(day.myShift)) return `${leader}${type}`;
     const names = (day.sameShiftCoworkers ?? []).slice(0, 2).join(" ");
     return names ? `${leader}${type} ${names}` : `${leader}${type}`;
   }
-  return (skdPillTopLines(day)[0] ?? String(day.myShift)).replace(/👍/g, "[L] ");
+  return (skdPillTopLines(day)[0] ?? formatShiftDisplay(day.myShift)).replace(/👍/g, "[L] ");
 }
 
 function bottomText(day: DaySchedule): string | null {

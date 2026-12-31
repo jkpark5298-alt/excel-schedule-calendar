@@ -1,5 +1,5 @@
 import { ParsedSchedule } from "@/types/schedule";
-import { isRestShift } from "@/lib/shiftDisplay";
+import { REST_RAW } from "@/lib/shiftDisplay";
 import { DOW_KO } from "@/lib/monthGrid";
 
 const STORAGE_KEY = "work-schedule-iphone-calendar";
@@ -44,14 +44,14 @@ function migrateRestShifts(data: StoredCalendarData): StoredCalendarData {
   let changed = false;
   const schedules: Record<string, ParsedSchedule> = {};
   for (const [key, schedule] of Object.entries(data.schedules || {})) {
-    if (!(schedule.days ?? []).some((d) => d.myShift !== "休" && isRestShift(d.myShift))) {
+    if (!(schedule.days ?? []).some((d) => d.myShift !== "休" && REST_RAW.has(d.myShift))) {
       schedules[key] = schedule;
       continue;
     }
     changed = true;
     schedules[key] = {
       ...schedule,
-      days: schedule.days.map((d) => (isRestShift(d.myShift) ? { ...d, myShift: "休" } : d)),
+      days: schedule.days.map((d) => (REST_RAW.has(d.myShift) ? { ...d, myShift: "休" } : d)),
     };
   }
   return changed ? { ...data, schedules } : data;
